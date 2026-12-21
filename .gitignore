@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# 运行时产物
+.ffmpeg-install-attempted
+.proxy-cache
+*.part
+*.tmp
+*.log
+*.bak
+
+# 下载内容（媒体文件不入仓库）
+*.mp4
+*.webm
+*.mkv
+*.mov
+*.mp3
+*.m4a
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.webp
+
+# 系统和编辑器
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
