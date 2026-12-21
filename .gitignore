@@ -23,6 +23,8 @@ __pycache__/
 *.png
 *.gif
 *.webp
+# 例外：文档截图要入库
+!docs/screenshots/*.png
 
 # 系统和编辑器
 .DS_Store
