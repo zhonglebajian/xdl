@@ -1,14 +1,10 @@
 {
-  "root": "Z:\\图片",
-  "browser": "firefox",
+  "root": "",
+  "browser": "chrome",
   "browserProfile": "",
   "threadsDlp": "",
   "galleryDlp": "",
-  "proxyCandidates": [
-    "http://127.0.0.1:7890",
-    "http://127.0.0.1:2080",
-    "http://127.0.0.1:10808"
-  ],
+  "proxyCandidates": [],
   "xGif": "both",
   "gifMaxSeconds": 20,
   "gifMaxWidth": 640,

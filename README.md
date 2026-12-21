@@ -4,6 +4,16 @@
 
 底层是 [yt-dlp](https://github.com/yt-dlp/yt-dlp)（Threads 走 [threads-dlp](https://github.com/nanaelie/threads-dlp)），外面套了一层 Tkinter GUI 和一层 PowerShell 调度脚本。
 
+## 界面预览
+
+**Liquid Glass 版**（推荐）—— 靛蓝紫玻璃风格，站点徽章自动点亮，进度显示速度 / ETA：
+
+![Liquid Glass 版界面](docs/screenshots/gui-liquid-glass.png)
+
+**经典版** —— 深色主题，标准 Tkinter 控件，界面更朴素：
+
+![经典版界面](docs/screenshots/gui-classic.png)
+
 ## 支持站点
 
 | 站点 | 视频 | 图片帖 | 列画质 `-f` | 提音频 `-audio` |
@@ -56,20 +66,16 @@ x -gif <url>         # 强制转成真 .gif（仅 Liquid Glass 版）
 
 ## 配置
 
-`xdl-liquid-glass/config.json` 是唯一需要改的地方，改完重启 GUI 生效；留空的项会自动探测。
+`xdl-liquid-glass/config.json` 是唯一需要改的地方，改完重启 GUI 生效；留空的项会自动探测。仓库里放的是一份**通用示例配置**，按下面说明改成你自己的即可。
 
 ```json
 {
-  "root": "Z:\\图片",
-  "browser": "firefox",
+  "root": "",
+  "browser": "chrome",
   "browserProfile": "",
   "threadsDlp": "",
   "galleryDlp": "",
-  "proxyCandidates": [
-    "http://127.0.0.1:7890",
-    "http://127.0.0.1:2080",
-    "http://127.0.0.1:10808"
-  ],
+  "proxyCandidates": [],
   "xGif": "both",
   "gifMaxSeconds": 20,
   "gifMaxWidth": 640,
@@ -79,15 +85,25 @@ x -gif <url>         # 强制转成真 .gif（仅 Liquid Glass 版）
 
 | 字段 | 说明 |
 |---|---|
-| `root` | 下载根目录，子文件夹按站点自动建（X / instagram / threads / reddit / youtube） |
-| `browser` | 取 cookie 的浏览器；Zen 浏览器基于 Firefox，填 `firefox` |
-| `browserProfile` | 浏览器 profile 路径；留空自动找 Zen / Firefox 的 Default profile |
+| `root` | 下载根目录，子文件夹按站点自动建（X / instagram / threads / reddit / youtube）。**留空 = 系统的「下载」文件夹**（如 `C:\Users\你\Downloads\X-Media`）；也可填绝对路径如 `D:\媒体\社媒` |
+| `browser` | 取 cookie 的浏览器：`chrome` / `edge` / `firefox` / `brave` 等。Zen 浏览器基于 Firefox，用 Zen 就填 `firefox` |
+| `browserProfile` | 浏览器 profile 路径；一般留空自动探测；装了多个浏览器时可显式指定你登录的那个 |
 | `threadsDlp` | threads-dlp.exe 路径；留空自动从 PATH / Python Scripts 找 |
 | `galleryDlp` | gallery-dl.exe 路径；留空自动探测 |
-| `proxyCandidates` | 代理候选，按顺序选第一个能真正出网的 |
+| `proxyCandidates` | 代理候选，按顺序选第一个能真正出网的。**海外用户留空 = 直连**；国内用户填你代理软件的实际端口，如 `"http://127.0.0.1:7890"` |
 | `xGif` | X 的 GIF 处理：`both`（MP4 + .gif 并存）/ `gif`（只要 .gif）/ `mp4`（不转换） |
 | `gifMaxSeconds` | 多短的无声 MP4 算 GIF，默认 20 秒 |
 | `gifMaxWidth` / `gifFps` | 转出 .gif 的最大宽度 / 帧率，默认 640 / 15 |
+
+国内用户一份典型的 `proxyCandidates` 写法（按你实际开启的代理端口选）：
+
+```json
+"proxyCandidates": [
+  "http://127.0.0.1:7890",
+  "http://127.0.0.1:10808",
+  "http://127.0.0.1:2080"
+]
+```
 
 `xdl/` 版本的这些值是直接写在 `x.ps1` 顶部的配置区里的，改法相同。
 
