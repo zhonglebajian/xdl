@@ -9,14 +9,11 @@
     x -f <url>           list available formats (yt-dlp sites)
     x -audio <url>       extract audio only as mp3 (yt-dlp sites)
 
-  Proxy: auto-selects the first working port among 7890 / 2080 / 10808.
+  Config: reads config.json next to this script (all optional). See README.
+  Proxy: auto-selects the first working proxy from config; empty = direct.
 
-  Output folders (auto-created):
-    Z:\图片\X           X / Twitter
-    Z:\图片\instagram   Instagram
-    Z:\图片\threads     Threads
-    Z:\图片\reddit      Reddit
-    Z:\图片\youtube     YouTube
+  Output folders (auto-created under root):
+    X / instagram / threads / reddit / youtube
 #>
 param(
     [Parameter(ValueFromRemainingArguments = $true)]
@@ -27,20 +24,62 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 # ---------- config ----------
-$BaseDir    = 'Z:\图片'
+$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$cfg = @{}
+$cfgPath = Join-Path $ScriptDir 'config.json'
+if (Test-Path $cfgPath) {
+    try {
+        (Get-Content $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties |
+            ForEach-Object { if ($null -ne $_.Value -and $_.Value -ne '') { $cfg[$_.Name] = $_.Value } }
+    } catch { Write-Host "Warning: config.json unreadable, using defaults" -ForegroundColor Yellow }
+}
+
+# root: config > default Downloads\X-Media
+$BaseDir = $cfg.root
+if (-not $BaseDir) {
+    $BaseDir = Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Downloads\X-Media'
+}
 $DirX       = Join-Path $BaseDir 'X'
 $DirThreads = Join-Path $BaseDir 'threads'
 $DirIG      = Join-Path $BaseDir 'instagram'
 $DirReddit  = Join-Path $BaseDir 'reddit'
 $DirYouTube = Join-Path $BaseDir 'youtube'
-$Profile    = 'C:\Users\Kelvi\AppData\Roaming\zen\Profiles\vuqsyef2.Default (alpha)'
-$Browser    = 'firefox'   # ZEN is Firefox-based
-$ProxyCandidates = @(
-    'http://127.0.0.1:7890',   # Clash Verge
-    'http://127.0.0.1:2080',   # sing-box
-    'http://127.0.0.1:10808'   # v2rayN
-)
-$ThreadsDlp = 'C:\Users\Kelvi\AppData\Roaming\Python\Python312\Scripts\threads-dlp.exe'
+
+$Browser = if ($cfg.browser) { $cfg.browser } else { 'chrome' }
+
+# browser profile: config wins; otherwise auto-detect common browsers
+$Profile = $cfg.browserProfile
+if (-not $Profile -or -not (Test-Path $Profile)) {
+    $Profile = $null
+    $bases = @()
+    switch ($Browser) {
+        'firefox' { $bases = @("$env:APPDATA\Mozilla\Firefox\Profiles", "$env:APPDATA\zen\Profiles") }
+        'chrome'  { $bases = @("$env:LOCALAPPDATA\Google\Chrome\User Data") }
+        'edge'    { $bases = @("$env:LOCALAPPDATA\Microsoft\Edge\User Data") }
+        'brave'   { $bases = @("$env:LOCALAPPDATA\BraveSoftware\Brave-Browser\User Data") }
+    }
+    foreach ($base in $bases) {
+        $found = Get-ChildItem $base -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match 'Default' } | Select-Object -First 1
+        if ($found) { $Profile = $found.FullName; break }
+    }
+}
+
+# threads-dlp: config -> PATH -> Python Scripts dirs
+$ThreadsDlp = $cfg.threadsDlp
+if (-not $ThreadsDlp -or -not (Test-Path $ThreadsDlp)) {
+    $ThreadsDlp = (Get-Command threads-dlp -ErrorAction SilentlyContinue).Source
+}
+if (-not $ThreadsDlp) {
+    foreach ($root in @("$env:APPDATA\Python", "$env:LOCALAPPDATA\Programs\Python")) {
+        $found = Get-ChildItem $root -Filter 'threads-dlp.exe' -Recurse -Depth 4 -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+        if ($found) { $ThreadsDlp = $found.FullName; break }
+    }
+}
+
+# proxy candidates from config; empty = direct
+$ProxyCandidates = if ($cfg.proxyCandidates) { @($cfg.proxyCandidates) } else { @() }
 # ----------------------------
 
 # ---------- proxy auto-select ----------
@@ -68,22 +107,28 @@ function Test-ProxyReachable([string]$url) {
 }
 
 # Pick the first candidate with a working upstream; fall back to a merely open port.
-$ProxyUrl = $ProxyCandidates | Where-Object { Test-ProxyReachable $_ } | Select-Object -First 1
-if (-not $ProxyUrl) {
-    $ProxyUrl = $ProxyCandidates | Where-Object { Test-PortOpen $_ } | Select-Object -First 1
-}
-if (-not $ProxyUrl) {
-    $ProxyUrl = $ProxyCandidates[0]
-    Write-Host 'Warning: no proxy port is open; using 7890 anyway' -ForegroundColor Yellow
-}
-Write-Host "Proxy: $ProxyUrl" -ForegroundColor DarkGray
-# ---------------------------------------
+# Empty candidate list = direct connection (no proxy at all).
+if ($ProxyCandidates.Count -gt 0) {
+    $ProxyUrl = $ProxyCandidates | Where-Object { Test-ProxyReachable $_ } | Select-Object -First 1
+    if (-not $ProxyUrl) {
+        $ProxyUrl = $ProxyCandidates | Where-Object { Test-PortOpen $_ } | Select-Object -First 1
+    }
+    if (-not $ProxyUrl) {
+        $ProxyUrl = $ProxyCandidates[0]
+        Write-Host 'Warning: no proxy port is reachable; using first candidate anyway' -ForegroundColor Yellow
+    }
+    Write-Host "Proxy: $ProxyUrl" -ForegroundColor DarkGray
 
-# threads-dlp (Python requests) needs lowercase proxy env vars too
-$env:HTTP_PROXY  = $ProxyUrl
-$env:HTTPS_PROXY = $ProxyUrl
-$env:http_proxy  = $ProxyUrl
-$env:https_proxy = $ProxyUrl
+    # threads-dlp (Python requests) needs lowercase proxy env vars too
+    $env:HTTP_PROXY  = $ProxyUrl
+    $env:HTTPS_PROXY = $ProxyUrl
+    $env:http_proxy  = $ProxyUrl
+    $env:https_proxy = $ProxyUrl
+} else {
+    $ProxyUrl = $null
+    Write-Host 'Proxy: direct (no proxy configured)' -ForegroundColor DarkGray
+}
+# ---------------------------------------
 
 $yt = (Get-Command yt-dlp -ErrorAction SilentlyContinue).Source
 if (-not $yt) { Write-Error 'yt-dlp not found'; exit 1 }
@@ -108,12 +153,16 @@ foreach ($d in @($DirX, $DirThreads, $DirIG, $DirReddit, $DirYouTube)) {
     New-Item -ItemType Directory -Force -Path $d | Out-Null
 }
 
-$common = @(
-    '--cookies-from-browser', "$Browser`:$Profile",
-    '--proxy', $ProxyUrl,
-    '--no-warnings',
-    '--no-playlist'
-)
+$common = @()
+if ($Profile) {
+    $common += @('--cookies-from-browser', "$Browser`:$Profile")
+} else {
+    Write-Host 'Warning: no browser profile found; downloading without cookies' -ForegroundColor Yellow
+}
+if ($ProxyUrl) {
+    $common += @('--proxy', $ProxyUrl)
+}
+$common += @('--no-warnings', '--no-playlist')
 
 function Get-Site([string]$url) {
     if ($url -match 'threads\.(com|net)')        { return 'threads' }

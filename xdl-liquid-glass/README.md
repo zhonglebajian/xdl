@@ -59,7 +59,7 @@ chocolatey 和 winget 的安装目录里深层查找（GUI 进程的 PATH 可能
 
 脚本优化
 - 修 bug：`x.ps1` 有失败项时退出码仍是 0，GUI 会误报「完成」→ 现在返回 1。
-- 去硬编码：`C:\Users\Kelvi\...`、pythonw 绝对路径全删，
+- 去硬编码：个人目录、pythonw 绝对路径全删，
   profile / threads-dlp 自动探测，启动脚本用 `%~dp0`，整个文件夹可搬家。
 - 代理探测只对开着的端口做上游连通检查，死端口不再白等 5 秒。
 - yt-dlp 增加 `--newline`（进度解析更稳）、`--windows-filenames` +

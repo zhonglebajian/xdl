@@ -1,16 +1,33 @@
 # -*- coding: utf-8 -*-
 """xgui - minimal GUI for the x downloader. Paste a link, it downloads."""
 import os
+import json
 import queue
 import re
+import shutil
 import subprocess
 import threading
 import tkinter as tk
 from tkinter import scrolledtext, ttk
 
-XDL_DIR = r"D:\Applications\xdl"
+XDL_DIR = os.path.dirname(os.path.abspath(__file__))
 PS1 = os.path.join(XDL_DIR, "x.ps1")
-ROOT = r"Z:\图片"
+
+
+def load_root():
+    """Read root from config.json; fall back to Downloads\\X-Media."""
+    cfg_path = os.path.join(XDL_DIR, "config.json")
+    try:
+        with open(cfg_path, encoding="utf-8-sig") as f:
+            root = json.load(f).get("root", "")
+        if root:
+            return root
+    except Exception:
+        pass
+    return os.path.join(os.path.expanduser("~"), "Downloads", "X-Media")
+
+
+ROOT = load_root()
 
 # ---- dark theme palette ----
 BG        = "#1e1e1e"
@@ -227,8 +244,14 @@ class App:
         self.ui_q.put(("log", text + "\n"))
 
     def run(self, url):
+        ps = shutil.which("powershell") or shutil.which("powershell.exe")
+        if not ps:
+            ps = os.path.join(
+                os.environ.get("WINDIR", r"C:\Windows"),
+                "System32", "WindowsPowerShell", "v1.0", "powershell.exe",
+            )
         cmd = [
-            r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+            ps,
             "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", PS1, url,
         ]
         try:

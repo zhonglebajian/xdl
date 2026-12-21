@@ -1,0 +1,12 @@
+{
+  "root": "",
+  "browser": "chrome",
+  "browserProfile": "",
+  "threadsDlp": "",
+  "galleryDlp": "",
+  "proxyCandidates": [],
+  "xGif": "both",
+  "gifMaxSeconds": 20,
+  "gifMaxWidth": 640,
+  "gifFps": 15
+}
